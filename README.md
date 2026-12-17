@@ -110,6 +110,17 @@ The package does not remove user data under your home directory.
 
 Each successful run uploads the `.deb`, SHA256 sidecar, and JSON build metadata as a GitHub Actions artifact (14-day retention). The JSON records the upstream source commit, the per-binary build identities, and the Desktop framework overlay. It does not create a GitHub Release or present a development package as an official upstream release.
 
+## Native window regression checks
+
+The GitHub Actions matrix verifies that the dependency graph compiles and that package metadata is internally consistent. It cannot verify native title-bar hit testing because that depends on the desktop compositor/window manager. Before promoting this build, test it in real sessions on both Wayland and X11:
+
+- Start WebCodex from a fresh launch and immediately test minimize, maximize, restore, resize, and close.
+- Hide the window to the tray, reopen it, and repeat the button checks several times. The Wayland regression specifically affects windows after a hidden-to-visible transition.
+- Confirm the window receives focus when reopened, can be moved/resized normally, and does not lose keyboard or pointer input.
+- Repeat the same checks under X11 to catch regressions in GTK/window-manager integration.
+
+Record the session type with `echo "$XDG_SESSION_TYPE"`. A successful CI build is not a substitute for these compositor-level checks.
+
 ## Relationship to upstream packaging
 
 Upstream already maintains `scripts/package_unified_installer.py` for verified release installers. That path requires a source manifest and release provenance, and belongs to the official release/update transaction. This repository intentionally uses a separate minimal dogfood package layout so local experimentation does not bypass or impersonate that trust model.
