@@ -10,6 +10,13 @@ UPSTREAM_REF="${UPSTREAM_REF:-v0.5.2}"
 DIST_DIR="${DIST_DIR:-$ROOT_DIR/dist}"
 KEEP_WORKDIR="${KEEP_WORKDIR:-0}"
 
+# Tauri 2.12 picks up the upstream Tao Wayland window-decoration fixes.
+# Only the Desktop lockfile is updated; the CLI/Server/Runner lockfile stays pristine.
+DESKTOP_TAURI_VERSION="${DESKTOP_TAURI_VERSION:-2.12.7}"
+DESKTOP_TAURI_BUILD_VERSION="${DESKTOP_TAURI_BUILD_VERSION:-2.7.6}"
+DESKTOP_TAO_VERSION="${DESKTOP_TAO_VERSION:-0.37.3}"
+DESKTOP_WRY_VERSION="${DESKTOP_WRY_VERSION:-0.57.0}"
+
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 log() { printf '\n==> %s\n' "$*"; }
 
@@ -38,6 +45,15 @@ command -v dpkg-deb >/dev/null || fail 'dpkg-deb is required (install dpkg-dev).
 
 NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
 [[ "$NODE_MAJOR" == 22 ]] || fail "Node.js 22 is required; found $(node --version)."
+
+for framework_version in \
+  "$DESKTOP_TAURI_VERSION" \
+  "$DESKTOP_TAURI_BUILD_VERSION" \
+  "$DESKTOP_TAO_VERSION" \
+  "$DESKTOP_WRY_VERSION"
+do
+  [[ "$framework_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Invalid Desktop framework version: $framework_version"
+done
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/webcodex-desktop-build.XXXXXX")"
 cleanup() {
@@ -77,10 +93,58 @@ log "Building WebCodex CLI, Server, and Runner"
     -p webcodex -p webcodex-cli -p webcodex-runner
 )
 
+TAURI_MANIFEST="$SOURCE_DIR/apps/desktop/src-tauri/Cargo.toml"
+TAURI_LOCK="$SOURCE_DIR/apps/desktop/src-tauri/Cargo.lock"
+
+log "Updating only the Desktop framework lockfile for the Linux window-decoration fix"
+cargo update --manifest-path "$TAURI_MANIFEST" -p tauri --precise "$DESKTOP_TAURI_VERSION"
+cargo update --manifest-path "$TAURI_MANIFEST" -p tauri-build --precise "$DESKTOP_TAURI_BUILD_VERSION"
+cargo update --manifest-path "$TAURI_MANIFEST" -p tao --precise "$DESKTOP_TAO_VERSION"
+cargo update --manifest-path "$TAURI_MANIFEST" -p wry --precise "$DESKTOP_WRY_VERSION"
+
+python3 - "$TAURI_LOCK" \
+  "$DESKTOP_TAURI_VERSION" "$DESKTOP_TAURI_BUILD_VERSION" \
+  "$DESKTOP_TAO_VERSION" "$DESKTOP_WRY_VERSION" <<'PY'
+import sys
+import tomllib
+from pathlib import Path
+
+lock_path = Path(sys.argv[1])
+expected = dict(zip(
+    ("tauri", "tauri-build", "tao", "wry"),
+    sys.argv[2:],
+    strict=True,
+))
+with lock_path.open("rb") as stream:
+    lock = tomllib.load(stream)
+actual = {}
+for package in lock.get("package", []):
+    name = package.get("name")
+    if name in expected:
+        actual[name] = package.get("version")
+mismatches = {
+    name: (actual.get(name), version)
+    for name, version in expected.items()
+    if actual.get(name) != version
+}
+if mismatches:
+    details = ", ".join(
+        f"{name}: locked={found!r}, expected={wanted!r}"
+        for name, (found, wanted) in mismatches.items()
+    )
+    raise SystemExit(f"Desktop framework lockfile verification failed: {details}")
+print("Verified Desktop framework lockfile:", ", ".join(
+    f"{name}={version}" for name, version in expected.items()
+))
+PY
+
 log "Building Desktop frontend and Tauri application"
 (
   cd "$SOURCE_DIR"
   npm run build --prefix apps/desktop
+  export WEBCODEX_GIT_COMMIT="$SOURCE_SHA"
+  # The Desktop-only Cargo.lock refresh is intentional and recorded as dirty.
+  export WEBCODEX_GIT_DIRTY=true
   export WEBCODEX_BUILT_AT="$BUILT_AT"
   cargo build --locked --profile dogfood --target "$RUST_TARGET" \
     --manifest-path apps/desktop/src-tauri/Cargo.toml \
@@ -105,6 +169,10 @@ python3 "$ROOT_DIR/scripts/package-local-deb.py" \
   --built-at "$BUILT_AT" \
   --deb-arch "$DEB_ARCH" \
   --distribution "$DISTRO_TAG" \
+  --desktop-tauri-version "$DESKTOP_TAURI_VERSION" \
+  --desktop-tauri-build-version "$DESKTOP_TAURI_BUILD_VERSION" \
+  --desktop-tao-version "$DESKTOP_TAO_VERSION" \
+  --desktop-wry-version "$DESKTOP_WRY_VERSION" \
   --output-dir "$DIST_DIR"
 
 log 'Build complete'
