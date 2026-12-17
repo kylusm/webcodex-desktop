@@ -6,7 +6,7 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/yyjeqhc/webcodex.git}"
-UPSTREAM_REF="${UPSTREAM_REF:-main}"
+UPSTREAM_REF="${UPSTREAM_REF:-v0.5.2}"
 DIST_DIR="${DIST_DIR:-$ROOT_DIR/dist}"
 KEEP_WORKDIR="${KEEP_WORKDIR:-0}"
 
