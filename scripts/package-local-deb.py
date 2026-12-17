@@ -74,7 +74,8 @@ def verify_binary(path: Path, name: str, args: argparse.Namespace, arch: str, ta
         "binary": name,
         "version": args.version,
         "git_commit": args.source_sha,
-        "git_dirty": False,
+        # The Desktop build deliberately carries a framework-only lockfile update.
+        "git_dirty": name == "webcodex-desktop",
         "target": target,
         "architecture": arch,
     }
@@ -84,8 +85,8 @@ def verify_binary(path: Path, name: str, args: argparse.Namespace, arch: str, ta
     if info.get("environment_data_format") != 1:
         raise PackageError(f"{name} reports an unsupported Environment data format")
     built_at = info.get("built_at")
-    if not isinstance(built_at, str) or not built_at.isdigit():
-        raise PackageError(f"{name} has no valid built_at identity")
+    if not isinstance(built_at, str) or not built_at.isdigit() or built_at != args.built_at:
+        raise PackageError(f"{name} has no matching built_at identity")
     return info
 
 
@@ -225,6 +226,12 @@ Description: WebCodex Desktop local dogfood build
         "build_os": platform.freedesktop_os_release(),
         "architecture": args.deb_arch,
         "build_info": build_info,
+        "desktop_framework": {
+            "tauri": args.desktop_tauri_version,
+            "tauri_build": args.desktop_tauri_build_version,
+            "tao": args.desktop_tao_version,
+            "wry": args.desktop_wry_version,
+        },
         "package_scope": "local-dogfood-no-service-migration",
     }
     metadata_path = output.with_name(output.name + ".json")
@@ -242,6 +249,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--built-at", required=True)
     parser.add_argument("--deb-arch", choices=tuple(ARCHES), required=True)
     parser.add_argument("--distribution", choices=("ubuntu24.04", "debian13"), required=True)
+    parser.add_argument("--desktop-tauri-version", required=True)
+    parser.add_argument("--desktop-tauri-build-version", required=True)
+    parser.add_argument("--desktop-tao-version", required=True)
+    parser.add_argument("--desktop-wry-version", required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     return parser.parse_args()
 
