@@ -57,6 +57,11 @@ git -C "$SOURCE_DIR" checkout --detach FETCH_HEAD
 
 SOURCE_SHA="$(git -C "$SOURCE_DIR" rev-parse HEAD)"
 BUILT_AT="$(git -C "$SOURCE_DIR" show -s --format=%ct HEAD)"
+# Pin the exact shared identity expected by the package verifier. Without
+# this override upstream intentionally embeds only a 12-character short SHA.
+export WEBCODEX_GIT_COMMIT="$SOURCE_SHA"
+export WEBCODEX_GIT_DIRTY=false
+export WEBCODEX_BUILT_AT="$BUILT_AT"
 VERSION="$(node -e 'const c=require(process.argv[1]); process.stdout.write(c.version)' "$SOURCE_DIR/apps/desktop/src-tauri/tauri.conf.json")"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]] || fail "Unexpected Desktop version: $VERSION"
 
