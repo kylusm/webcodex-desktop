@@ -21,12 +21,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: linux-deb-\${{ github.workflow }}-\${{ github.ref }}
+  group: linux-deb-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build-ubuntu:
-    name: Ubuntu 24.04 (\${{ matrix.arch }})
+    name: Ubuntu 24.04 (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
@@ -35,10 +35,10 @@ jobs:
             runner: ubuntu-24.04
           - arch: arm64
             runner: ubuntu-24.04-arm
-    runs-on: \${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     env:
-      UPSTREAM_REF: \${{ github.event.inputs.upstream_ref || 'main' }}
+      UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || 'main' }}
 
     steps:
       - name: Check out builder repository
@@ -71,15 +71,15 @@ jobs:
         run: |
           set -euo pipefail
           deb=(dist/*.deb)
-          test "\${#deb[@]}" -eq 1
-          dpkg-deb -f "\${deb[0]}" Package Version Architecture
-          (cd dist && sha256sum -c "$(basename "\${deb[0]}").sha256")
-          python3 -m json.tool "\${deb[0]}.json" >/dev/null
+          test "${#deb[@]}" -eq 1
+          dpkg-deb -f "${deb[0]}" Package Version Architecture
+          (cd dist && sha256sum -c "$(basename "${deb[0]}").sha256")
+          python3 -m json.tool "${deb[0]}.json" >/dev/null
 
       - name: Upload .deb and build metadata
         uses: actions/upload-artifact@v4
         with:
-          name: webcodex-desktop-ubuntu24.04-\${{ matrix.arch }}
+          name: webcodex-desktop-ubuntu24.04-${{ matrix.arch }}
           path: |
             dist/*.deb
             dist/*.deb.sha256
@@ -88,7 +88,7 @@ jobs:
           retention-days: 14
 
   build-debian:
-    name: Debian 13.8 (\${{ matrix.arch }})
+    name: Debian 13.8 (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
@@ -97,12 +97,12 @@ jobs:
             runner: ubuntu-24.04
           - arch: arm64
             runner: ubuntu-24.04-arm
-    runs-on: \${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
     container:
       image: debian:13.8
     timeout-minutes: 180
     env:
-      UPSTREAM_REF: \${{ github.event.inputs.upstream_ref || 'main' }}
+      UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || 'main' }}
 
     steps:
       - name: Bootstrap tools for GitHub Actions
@@ -148,15 +148,15 @@ jobs:
         run: |
           set -euo pipefail
           deb=(dist/*.deb)
-          test "\${#deb[@]}" -eq 1
-          dpkg-deb -f "\${deb[0]}" Package Version Architecture
-          (cd dist && sha256sum -c "$(basename "\${deb[0]}").sha256")
-          python3 -m json.tool "\${deb[0]}.json" >/dev/null
+          test "${#deb[@]}" -eq 1
+          dpkg-deb -f "${deb[0]}" Package Version Architecture
+          (cd dist && sha256sum -c "$(basename "${deb[0]}").sha256")
+          python3 -m json.tool "${deb[0]}.json" >/dev/null
 
       - name: Upload .deb and build metadata
         uses: actions/upload-artifact@v4
         with:
-          name: webcodex-desktop-debian13-\${{ matrix.arch }}
+          name: webcodex-desktop-debian13-${{ matrix.arch }}
           path: |
             dist/*.deb
             dist/*.deb.sha256
