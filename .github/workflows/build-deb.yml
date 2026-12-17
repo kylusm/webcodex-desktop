@@ -145,6 +145,7 @@ jobs:
         run: bash ./scripts/build-deb.sh
 
       - name: Verify package metadata and checksum
+        shell: bash
         run: |
           set -euo pipefail
           deb=(dist/*.deb)
