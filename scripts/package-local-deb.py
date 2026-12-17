@@ -224,6 +224,8 @@ Description: WebCodex Desktop local dogfood build
         "source_built_at": args.built_at,
         "platform": args.distribution,
         "build_os": platform.freedesktop_os_release(),
+        "build_baseline": "ubuntu-24.04",
+        "supported_distributions": ["Ubuntu 24.04", "Debian 13 (Trixie)"],
         "architecture": args.deb_arch,
         "build_info": build_info,
         "desktop_framework": {
@@ -248,7 +250,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--source-sha", required=True)
     parser.add_argument("--built-at", required=True)
     parser.add_argument("--deb-arch", choices=tuple(ARCHES), required=True)
-    parser.add_argument("--distribution", choices=("ubuntu24.04", "debian13"), required=True)
+    parser.add_argument("--distribution", choices=("linux",), required=True)
     parser.add_argument("--desktop-tauri-version", required=True)
     parser.add_argument("--desktop-tauri-build-version", required=True)
     parser.add_argument("--desktop-tao-version", required=True)

@@ -1,4 +1,4 @@
-name: Build Linux Desktop packages
+name: Build and release Linux Desktop packages
 
 on:
   workflow_dispatch:
@@ -12,6 +12,7 @@ on:
     - cron: "35 8 * * *"
   push:
     branches: [main, "fix/**"]
+    tags: ["v*"]
     paths:
       - "README.md"
       - "scripts/**"
@@ -25,8 +26,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-ubuntu:
-    name: Ubuntu 24.04 (${{ matrix.arch }})
+  build-linux:
+    name: Linux ${{ matrix.arch }} (single Ubuntu build, dual-distro verification)
     strategy:
       fail-fast: false
       matrix:
@@ -38,7 +39,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     env:
-      UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || 'v0.5.2' }}
+      UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || 'v0.5.2' }}
 
     steps:
       - name: Check out builder repository
@@ -64,103 +65,7 @@ jobs:
           rustc --version
           cargo --version
 
-      - name: Build local dogfood package
-        run: bash ./scripts/build-deb.sh
-
-      - name: Verify package metadata and checksum
-        run: |
-          set -euo pipefail
-          deb=(dist/*.deb)
-          test "${#deb[@]}" -eq 1
-          dpkg-deb -f "${deb[0]}" Package Version Architecture
-          (cd dist && sha256sum -c "$(basename "${deb[0]}").sha256")
-          python3 -m json.tool "${deb[0]}.json" >/dev/null
-          python3 - "${deb[0]}.json" <<'PY'
-          import json
-          import sys
-          with open(sys.argv[1], encoding="utf-8") as stream:
-              metadata = json.load(stream)
-          assert metadata["desktop_framework"] == {
-              "tauri": "2.12.7",
-              "tauri_build": "2.7.6",
-              "tao": "0.37.3",
-              "wry": "0.57.0",
-          }
-          build_info = metadata["build_info"]
-          assert build_info["webcodex-desktop"]["git_dirty"] is True
-          for binary in ("webcodex", "webcodex-server", "webcodex-runner"):
-              assert build_info[binary]["git_dirty"] is False
-          assert len({item["git_commit"] for item in build_info.values()}) == 1
-          assert len({item["built_at"] for item in build_info.values()}) == 1
-          print("Verified upstream source identity and Desktop framework overlay")
-          PY
-
-      - name: Upload .deb and build metadata
-        uses: actions/upload-artifact@v4
-        with:
-          name: webcodex-desktop-ubuntu24.04-${{ matrix.arch }}
-          path: |
-            dist/*.deb
-            dist/*.deb.sha256
-            dist/*.deb.json
-          if-no-files-found: error
-          retention-days: 14
-
-  build-debian:
-    name: Debian 13.8 (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    container:
-      image: debian:13.8
-    timeout-minutes: 180
-    env:
-      UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || 'v0.5.2' }}
-
-    steps:
-      - name: Bootstrap tools for GitHub Actions
-        run: |
-          apt-get update
-          apt-get install -y ca-certificates curl git tar xz-utils
-
-      - name: Check out builder repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install native build dependencies
-        run: |
-          apt-get update
-          apt-get install -y \
-            build-essential pkg-config libssl-dev libgtk-3-dev \
-            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
-            librsvg2-dev libxdo-dev patchelf dpkg-dev python3
-
-      - name: Set up stable Rust
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          "$HOME/.cargo/bin/rustup" default stable
-          "$HOME/.cargo/bin/rustc" --version
-          "$HOME/.cargo/bin/cargo" --version
-
-      - name: Confirm Debian build environment
-        run: |
-          . /etc/os-release
-          test "$ID" = debian
-          test "$VERSION_ID" = 13
-          cat /etc/debian_version
-
-      - name: Build local dogfood package
+      - name: Build one Linux .deb
         run: bash ./scripts/build-deb.sh
 
       - name: Verify package metadata and checksum
@@ -172,11 +77,18 @@ jobs:
           dpkg-deb -f "${deb[0]}" Package Version Architecture
           (cd dist && sha256sum -c "$(basename "${deb[0]}").sha256")
           python3 -m json.tool "${deb[0]}.json" >/dev/null
-          python3 - "${deb[0]}.json" <<'PY'
+          python3 - "${deb[0]}.json" "${{ matrix.arch }}" <<'PY'
           import json
           import sys
           with open(sys.argv[1], encoding="utf-8") as stream:
               metadata = json.load(stream)
+          assert metadata["platform"] == "linux"
+          assert metadata["build_baseline"] == "ubuntu-24.04"
+          assert metadata["supported_distributions"] == [
+              "Ubuntu 24.04",
+              "Debian 13 (Trixie)",
+          ]
+          assert metadata["architecture"] == sys.argv[2]
           assert metadata["desktop_framework"] == {
               "tauri": "2.12.7",
               "tauri_build": "2.7.6",
@@ -189,16 +101,109 @@ jobs:
               assert build_info[binary]["git_dirty"] is False
           assert len({item["git_commit"] for item in build_info.values()}) == 1
           assert len({item["built_at"] for item in build_info.values()}) == 1
-          print("Verified upstream source identity and Desktop framework overlay")
+          print("Verified source identity, framework overlay, and Linux package metadata")
           PY
 
-      - name: Upload .deb and build metadata
+      - name: Test the same package on Ubuntu 24.04
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$PWD/dist:/dist:ro" \
+            ubuntu:24.04 bash -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y /dist/*.deb
+              for binary in webcodex webcodex-server webcodex-runner webcodex-desktop; do
+                "$binary" --build-info-json
+              done
+              for binary in \
+                /usr/lib/webcodex-desktop/webcodex-desktop \
+                /usr/lib/webcodex-desktop/webcodex-runtime/webcodex \
+                /usr/lib/webcodex-desktop/webcodex-runtime/webcodex-server \
+                /usr/lib/webcodex-desktop/webcodex-runtime/webcodex-runner; do
+                if ldd "$binary" 2>&1 | grep -F "not found"; then
+                  echo "Missing shared library: $binary" >&2
+                  exit 1
+                fi
+              done
+            '
+
+      - name: Test the exact same package on Debian 13.8
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$PWD/dist:/dist:ro" \
+            debian:13.8 bash -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y /dist/*.deb
+              for binary in webcodex webcodex-server webcodex-runner webcodex-desktop; do
+                "$binary" --build-info-json
+              done
+              for binary in \
+                /usr/lib/webcodex-desktop/webcodex-desktop \
+                /usr/lib/webcodex-desktop/webcodex-runtime/webcodex \
+                /usr/lib/webcodex-desktop/webcodex-runtime/webcodex-server \
+                /usr/lib/webcodex-desktop/webcodex-runtime/webcodex-runner; do
+                if ldd "$binary" 2>&1 | grep -F "not found"; then
+                  echo "Missing shared library: $binary" >&2
+                  exit 1
+                fi
+              done
+            '
+
+      - name: Upload Linux .deb and build metadata
         uses: actions/upload-artifact@v4
         with:
-          name: webcodex-desktop-debian13-${{ matrix.arch }}
+          name: webcodex-desktop-linux-${{ matrix.arch }}
           path: |
             dist/*.deb
             dist/*.deb.sha256
             dist/*.deb.json
           if-no-files-found: error
           retention-days: 14
+
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-linux
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download both architecture artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: webcodex-desktop-linux-*
+          merge-multiple: true
+
+      - name: Verify release assets
+        run: |
+          set -euo pipefail
+          test "$(find dist -maxdepth 1 -name '*.deb' | wc -l)" -eq 2
+          (cd dist && sha256sum -c ./*.sha256)
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          packages = sorted(Path("dist").glob("*.deb.json"))
+          assert len(packages) == 2, packages
+          architectures = set()
+          for path in packages:
+              with path.open(encoding="utf-8") as stream:
+                  metadata = json.load(stream)
+              assert metadata["platform"] == "linux"
+              architectures.add(metadata["architecture"])
+          assert architectures == {"amd64", "arm64"}, architectures
+          print("Release assets contain one verified Linux package per architecture")
+          PY
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/*.deb dist/*.deb.sha256 dist/*.deb.json \
+            --verify-tag \
+            --title "WebCodex Desktop $GITHUB_REF_NAME (Linux)" \
+            --notes "Independent Linux .deb packaging for Ubuntu 24.04 and Debian 13. Built from the matching upstream WebCodex tag. This is not an upstream WebCodex release."

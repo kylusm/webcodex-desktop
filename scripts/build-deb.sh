@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Build a local Ubuntu 24.04 or Debian 13 .deb from a clean upstream checkout.
+# Build one cross-distro Linux .deb on Ubuntu 24.04 for Ubuntu 24.04 and Debian 13.
 # This is a dogfood package, not the upstream verified unified installer.
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,11 +21,9 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 log() { printf '\n==> %s\n' "$*"; }
 
 read -r OS_ID OS_VERSION_ID < <(. /etc/os-release && printf '%s %s\n' "$ID" "$VERSION_ID")
-case "$OS_ID:$OS_VERSION_ID" in
-  ubuntu:24.04) DISTRO_TAG=ubuntu24.04 ;;
-  debian:13) DISTRO_TAG=debian13 ;;
-  *) fail "Supported build hosts: Ubuntu 24.04 and Debian 13.x (Trixie); found $OS_ID $OS_VERSION_ID." ;;
-esac
+[[ "$OS_ID:$OS_VERSION_ID" == "ubuntu:24.04" ]] || fail "Build on Ubuntu 24.04 to keep the glibc baseline compatible with both Ubuntu 24.04 and Debian 13; found $OS_ID $OS_VERSION_ID."
+# One package per architecture; validate the exact same artifact on both distros in CI.
+DISTRO_TAG=linux
 
 case "$(uname -m)" in
   x86_64) HOST_ARCH=x86_64; DEB_ARCH=amd64; RUST_TARGET=x86_64-unknown-linux-gnu ;;
