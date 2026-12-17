@@ -6,7 +6,7 @@ on:
       upstream_ref:
         description: Upstream WebCodex branch, tag, or ref
         required: false
-        default: main
+        default: v0.5.2
         type: string
   schedule:
     - cron: "35 8 * * *"
@@ -38,7 +38,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     env:
-      UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || 'main' }}
+      UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || 'v0.5.2' }}
 
     steps:
       - name: Check out builder repository
@@ -102,7 +102,7 @@ jobs:
       image: debian:13.8
     timeout-minutes: 180
     env:
-      UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || 'main' }}
+      UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || 'v0.5.2' }}
 
     steps:
       - name: Bootstrap tools for GitHub Actions
