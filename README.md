@@ -7,7 +7,9 @@ Supported build targets:
 - Ubuntu 24.04: `ubuntu24.04` packages.
 - Debian 13 (Trixie), CI pinned to the Debian 13.8 image: `debian13` packages.
 
-This repository does **not** fork or modify upstream WebCodex. The build script checks out an upstream ref, builds the CLI, Server, Runner, and Tauri Desktop from that same clean commit, verifies each executable's embedded build identity, and creates a small Debian package.
+This repository does **not** fork or modify upstream WebCodex application source code. The build script checks out an exact upstream ref, builds the CLI, Server, and Runner using the upstream dependency lockfile, then updates only the Desktop Tauri lockfile to include the upstream Linux window-decoration fixes. It verifies each executable's embedded source identity and records the Desktop framework versions in package metadata.
+
+The Desktop framework overlay is currently pinned to Tauri `2.12.7`, `tauri-build 2.7.6`, Tao `0.37.3`, and Wry `0.57.0`. The application source still comes from the selected upstream commit; the Desktop binary reports `git_dirty: true` because its dependency lockfile is intentionally refreshed. The CLI, Server, and Runner remain clean upstream builds and report `git_dirty: false`.
 
 > **Dogfood package, not an official release.** This `.deb` is intended for local preview and testing. It does not run the upstream verified unified-installer transaction, migrate an existing Environment, install or manage systemd services, or claim native install/upgrade/reboot acceptance. Keep backups of any existing WebCodex environment before experimenting with a different build.
 
@@ -60,7 +62,7 @@ By default the builder checks out the upstream release tag `v0.5.2` from `yyjeqh
 UPSTREAM_REF=v0.5.2 bash ./scripts/build-deb.sh
 ```
 
-The builder creates a temporary clean upstream checkout and deletes it on exit. Set `KEEP_WORKDIR=1` to retain that checkout and its build output for debugging.
+The builder creates a temporary upstream checkout and deletes it on exit. It refreshes only `apps/desktop/src-tauri/Cargo.lock` for the pinned Desktop framework versions before compiling Desktop; it does not patch application source files. Set `KEEP_WORKDIR=1` to retain that checkout and its build output for debugging. The framework versions can be overridden with `DESKTOP_TAURI_VERSION`, `DESKTOP_TAURI_BUILD_VERSION`, `DESKTOP_TAO_VERSION`, and `DESKTOP_WRY_VERSION`, but the lockfile verification requires those exact versions.
 
 The package, checksum, and build metadata are written to `dist/`:
 
@@ -106,7 +108,7 @@ The package does not remove user data under your home directory.
 - on manual dispatch, with an optional branch/tag/ref;
 - when the builder repository itself changes on `main`.
 
-Each successful run uploads the `.deb`, SHA256 sidecar, and JSON build metadata as a GitHub Actions artifact (14-day retention). It does not create a GitHub Release or present a development package as an official upstream release.
+Each successful run uploads the `.deb`, SHA256 sidecar, and JSON build metadata as a GitHub Actions artifact (14-day retention). The JSON records the upstream source commit, the per-binary build identities, and the Desktop framework overlay. It does not create a GitHub Release or present a development package as an official upstream release.
 
 ## Relationship to upstream packaging
 
