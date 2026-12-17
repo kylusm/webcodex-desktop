@@ -54,10 +54,10 @@ bash ./scripts/build-deb.sh
 
 The builder detects the build host and emits a distro-specific package. Debian 13 builds are tagged `debian13`; Ubuntu 24.04 builds are tagged `ubuntu24.04`. Build each package on its intended distribution. In particular, do not install the Debian 13 package on Ubuntu or older Debian releases.
 
-By default the builder checks out the latest `main` from upstream `yyjeqhc/webcodex`. To build a particular upstream branch or tag:
+By default the builder checks out the upstream release tag `v0.5.2` from `yyjeqhc/webcodex`. This keeps the package version and source commit reproducible. To build another upstream branch or tag:
 
 ```bash
-UPSTREAM_REF=v0.5.1 bash ./scripts/build-deb.sh
+UPSTREAM_REF=v0.5.2 bash ./scripts/build-deb.sh
 ```
 
 The builder creates a temporary clean upstream checkout and deletes it on exit. Set `KEEP_WORKDIR=1` to retain that checkout and its build output for debugging.
@@ -102,7 +102,7 @@ The package does not remove user data under your home directory.
 
 - Ubuntu 24.04 on Ubuntu hosted runners;
 - Debian 13.8 in the official `debian:13.8` container image;
-- daily against upstream `main`;
+- daily against the pinned upstream `v0.5.2` release tag;
 - on manual dispatch, with an optional branch/tag/ref;
 - when the builder repository itself changes on `main`.
 
