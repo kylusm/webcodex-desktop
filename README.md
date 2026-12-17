@@ -44,7 +44,7 @@ The script selects the stable Rust toolchain and requires Node.js 22.
 ```bash
 git clone https://github.com/kylusm/webcodex-desktop.git
 cd webcodex-desktop
-./scripts/build-deb.sh
+bash ./scripts/build-deb.sh
 ```
 
 By default it builds the latest `main` from upstream `yyjeqhc/webcodex`. To build a particular upstream branch or tag:
