@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -Eevo pipefail
+set -Eeuo pipefail
 
 # Build a local Ubuntu 24.04 .deb from a clean upstream WebCodex checkout.
 # This is a dogfood package, not the upstream verified unified installer.
@@ -92,7 +92,7 @@ python3 "$ROOT_DIR/scripts/package-local-deb.py" \
   --runtime-bin-dir "$RUNTIME_BIN_DIR" \
   --desktop-bin "$DESKTOP_BIN" \
   --version "$VERSION" \
-  -source-sha "$SOURCE_SHA" \
+  --source-sha "$SOURCE_SHA" \
   --built-at "$BUILT_AT" \
   --deb-arch "$DEB_ARCH" \
   --output-dir "$DIST_DIR"
@@ -100,4 +100,4 @@ python3 "$ROOT_DIR/scripts/package-local-deb.py" \
 log 'Build complete'
 printf 'Upstream commit: %s\n' "$SOURCE_SHA"
 printf 'Package directory: %s\n' "$DIST_DIR"
-printf 'Install with: sudo apt install %q\n" "$DIST_DIR/webcodex-desktop-${VERSION}-ubuntu24.04-${DEB_ARCH}.deb"
+printf 'Install with: sudo apt install %q\n' "$DIST_DIR/webcodex-desktop-${VERSION}-ubuntu24.04-${DEB_ARCH}.deb"
