@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Build a local Ubuntu 24.04 .deb from a clean upstream WebCodex checkout.
+# Build a local Ubuntu 24.04 or Debian 13 .deb from a clean upstream checkout.
 # This is a dogfood package, not the upstream verified unified installer.
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,8 +13,12 @@ KEEP_WORKDIR="${KEEP_WORKDIR:-0}"
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 log() { printf '\n==> %s\n' "$*"; }
 
-[[ "$(. /etc/os-release && printf '%s' "${ID:-}")" == ubuntu ]] || fail 'This builder currently targets Ubuntu 24.04 only.'
-[[ "$(. /etc/os-release && printf '%s' "${VERSION_ID:-}")" == 24.04 ]] || fail 'This builder currently targets Ubuntu 24.04 only.'
+read -r OS_ID OS_VERSION_ID < <(. /etc/os-release && printf '%s %s\n' "$ID" "$VERSION_ID")
+case "$OS_ID:$OS_VERSION_ID" in
+  ubuntu:24.04) DISTRO_TAG=ubuntu24.04 ;;
+  debian:13) DISTRO_TAG=debian13 ;;
+  *) fail "Supported build hosts: Ubuntu 24.04 and Debian 13.x (Trixie); found $OS_ID $OS_VERSION_ID." ;;
+esac
 
 case "$(uname -m)" in
   x86_64) HOST_ARCH=x86_64; DEB_ARCH=amd64; RUST_TARGET=x86_64-unknown-linux-gnu ;;
@@ -95,9 +99,10 @@ python3 "$ROOT_DIR/scripts/package-local-deb.py" \
   --source-sha "$SOURCE_SHA" \
   --built-at "$BUILT_AT" \
   --deb-arch "$DEB_ARCH" \
+  --distribution "$DISTRO_TAG" \
   --output-dir "$DIST_DIR"
 
 log 'Build complete'
 printf 'Upstream commit: %s\n' "$SOURCE_SHA"
 printf 'Package directory: %s\n' "$DIST_DIR"
-printf 'Install with: sudo apt install %q\n' "$DIST_DIR/webcodex-desktop-${VERSION}-ubuntu24.04-${DEB_ARCH}.deb"
+printf 'Install with: sudo apt install %q\n' "$DIST_DIR/webcodex-desktop-${VERSION}-${DISTRO_TAG}-${DEB_ARCH}.deb"
