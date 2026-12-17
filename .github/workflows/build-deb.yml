@@ -75,6 +75,25 @@ jobs:
           dpkg-deb -f "${deb[0]}" Package Version Architecture
           (cd dist && sha256sum -c "$(basename "${deb[0]}").sha256")
           python3 -m json.tool "${deb[0]}.json" >/dev/null
+          python3 - "${deb[0]}.json" <<'PY'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              metadata = json.load(stream)
+          assert metadata["desktop_framework"] == {
+              "tauri": "2.12.7",
+              "tauri_build": "2.7.6",
+              "tao": "0.37.3",
+              "wry": "0.57.0",
+          }
+          build_info = metadata["build_info"]
+          assert build_info["webcodex-desktop"]["git_dirty"] is True
+          for binary in ("webcodex", "webcodex-server", "webcodex-runner"):
+              assert build_info[binary]["git_dirty"] is False
+          assert len({item["git_commit"] for item in build_info.values()}) == 1
+          assert len({item["built_at"] for item in build_info.values()}) == 1
+          print("Verified upstream source identity and Desktop framework overlay")
+          PY
 
       - name: Upload .deb and build metadata
         uses: actions/upload-artifact@v4
@@ -153,6 +172,25 @@ jobs:
           dpkg-deb -f "${deb[0]}" Package Version Architecture
           (cd dist && sha256sum -c "$(basename "${deb[0]}").sha256")
           python3 -m json.tool "${deb[0]}.json" >/dev/null
+          python3 - "${deb[0]}.json" <<'PY'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              metadata = json.load(stream)
+          assert metadata["desktop_framework"] == {
+              "tauri": "2.12.7",
+              "tauri_build": "2.7.6",
+              "tao": "0.37.3",
+              "wry": "0.57.0",
+          }
+          build_info = metadata["build_info"]
+          assert build_info["webcodex-desktop"]["git_dirty"] is True
+          for binary in ("webcodex", "webcodex-server", "webcodex-runner"):
+              assert build_info[binary]["git_dirty"] is False
+          assert len({item["git_commit"] for item in build_info.values()}) == 1
+          assert len({item["built_at"] for item in build_info.values()}) == 1
+          print("Verified upstream source identity and Desktop framework overlay")
+          PY
 
       - name: Upload .deb and build metadata
         uses: actions/upload-artifact@v4
