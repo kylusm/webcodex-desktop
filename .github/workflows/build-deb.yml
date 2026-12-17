@@ -65,7 +65,7 @@ jobs:
           cargo --version
 
       - name: Build local dogfood package
-        run: ./scripts/build-deb.sh
+        run: bash ./scripts/build-deb.sh
 
       - name: Verify package metadata and checksum
         run: |
