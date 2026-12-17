@@ -126,7 +126,7 @@ def build(args: argparse.Namespace) -> tuple[Path, dict]:
 
     output_dir = args.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    package_name = f"webcodex-desktop-{args.version}-ubuntu24.04-{args.deb_arch}.deb"
+    package_name = f"webcodex-desktop-{args.version}-{args.distribution}-{args.deb_arch}.deb"
     output = output_dir / package_name
     output.unlink(missing_ok=True)
     output.with_name(output.name + ".sha256").unlink(missing_ok=True)
@@ -174,7 +174,7 @@ Section: devel
 Priority: optional
 Architecture: {args.deb_arch}
 Maintainer: WebCodex Desktop local build <noreply@github.com>
-Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1, libxdo3
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0t64, libayatana-appindicator3-1, libxdo3
 Description: WebCodex Desktop local dogfood build
  Native Desktop application and matching CLI, Server, and Runner binaries.
  This package is built from upstream source for local testing. It is not an
@@ -221,7 +221,8 @@ Description: WebCodex Desktop local dogfood build
         "upstream_repository": "https://github.com/yyjeqhc/webcodex",
         "source_sha": args.source_sha,
         "source_built_at": args.built_at,
-        "platform": "ubuntu-24.04",
+        "platform": args.distribution,
+        "build_os": platform.freedesktop_os_release(),
         "architecture": args.deb_arch,
         "build_info": build_info,
         "package_scope": "local-dogfood-no-service-migration",
@@ -240,6 +241,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--source-sha", required=True)
     parser.add_argument("--built-at", required=True)
     parser.add_argument("--deb-arch", choices=tuple(ARCHES), required=True)
+    parser.add_argument("--distribution", choices=("ubuntu24.04", "debian13"), required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     return parser.parse_args()
 
